@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: missing-env-test
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: missing-env-test
+  template:
+    metadata:
+      labels:
+        app: missing-env-test
+    spec:
+      containers:
+      - name: missing-env-test
+        image: busybox
+        command: ['sh', '-c', 'if [ -z "$REQUIRED_VAR" ]; then echo "CrashLoopBackOff: REQUIRED_VAR is missing"; exit 1; fi; sleep 3600']
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wrong-image-test
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wrong-image-test
+  template:
+    metadata:
+      labels:
+        app: wrong-image-test
+    spec:
+      containers:
+      - name: wrong-image-test
+        image: nginx:does-not-exist-12345
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oom-killed-test
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oom-killed-test
+  template:
+    metadata:
+      labels:
+        app: oom-killed-test
+    spec:
+      containers:
+      - name: oom-killed-test
+        image: polinux/stress
+        command: ["stress"]
+        args: ["--vm", "1", "--vm-bytes", "150M", "--vm-hang", "1"]
+        resources:
+          limits:
+            memory: "50Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: svc-selector-mismatch-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: actual-app-label
+  template:
+    metadata:
+      labels:
+        app: actual-app-label
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:alpine
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: broken-selector-service
+  namespace: default
+spec:
+  selector:
+    app: wrong-app-label
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
